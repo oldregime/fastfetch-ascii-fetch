@@ -45,23 +45,37 @@ Add the following helper functions to your `~/.zshrc` file to enable the `sfw`, 
 
 ```zsh
 nsfw() {
+  echo "nsfw" > "$HOME/.config/fastfetch/last_theme.txt"
   cp "$HOME/.config/fastfetch/nsfw_logo.txt" "$HOME/.config/fastfetch/active_logo.txt"
   exec zsh
 }
 
 sfw() {
+  echo "sfw" > "$HOME/.config/fastfetch/last_theme.txt"
   cp "$HOME/.config/fastfetch/sfw_logo.txt" "$HOME/.config/fastfetch/active_logo.txt"
   exec zsh
 }
 
 solar() {
+  echo "solar" > "$HOME/.config/fastfetch/last_theme.txt"
   cp "$HOME/.config/fastfetch/solar_logo.txt" "$HOME/.config/fastfetch/active_logo.txt"
   exec zsh
 }
 
 saturn() {
+  echo "saturn" > "$HOME/.config/fastfetch/last_theme.txt"
   cp "$HOME/.config/fastfetch/saturn_logo.txt" "$HOME/.config/fastfetch/active_logo.txt"
   exec zsh
+}
+
+dna() {
+  echo "dna" > "$HOME/.config/fastfetch/last_theme.txt"
+  $HOME/.local/bin/dna
+}
+
+3body() {
+  echo "3body" > "$HOME/.config/fastfetch/last_theme.txt"
+  $HOME/.local/bin/3body
 }
 
 ascii() {
@@ -78,8 +92,16 @@ ascii() {
   echo -e "\033[1;36m└────────────────────────────────────────────────────────┘\033[0m"
 }
 
-# Run fastfetch automatically on shell startup
-fastfetch
+# Run the last used theme on shell startup
+theme=$(cat "$HOME/.config/fastfetch/last_theme.txt" 2>/dev/null)
+if [[ "$theme" == "dna" ]]; then
+  $HOME/.local/bin/dna
+elif [[ "$theme" == "3body" ]]; then
+  $HOME/.local/bin/3body
+else
+  fastfetch
+fi
+
 ```
 
 Remember to reload your shell:
