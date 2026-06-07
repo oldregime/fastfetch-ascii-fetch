@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+import math
+import time
+import sys
+import subprocess
+import random
+
+def get_fastfetch_lines():
+    try:
+        output = subprocess.check_output(["fastfetch", "--logo", "none"], text=True)
+        return [line.rstrip() for line in output.splitlines()]
+    except Exception:
+        return [
+            "theoldregime@fedora",
+            "os      Fedora Linux 43",
+            "de      KWin (Wayland)",
+            "shell   3body",
+            "kernel  Linux",
+            "uptime  0h 0m"
+        ]
+
+def main():
+    # Hide cursor
+    sys.stdout.write('\033[?25l')
+    sys.stdout.flush()
+    
+    fastfetch_lines = get_fastfetch_lines()
+    
+    # Grid dimensions
+    width = 34
+    height = 20
+    
+    # Pad fastfetch lines to match height
+    while len(fastfetch_lines) < height:
+        fastfetch_lines.append("")
+        
+    # Initial physics setup for 3 bodies
+    # Positions (slightly spread out)
+    r = [
+        [random.uniform(-5, 5), random.uniform(-3, 3)],
+        [random.uniform(-5, 5), random.uniform(-3, 3)],
+        [random.uniform(-5, 5), random.uniform(-3, 3)]
+    ]
+    # Velocities (more energetic)
+    v = [
+        [random.uniform(-3.5, 3.5), random.uniform(-2.5, 2.5)],
+        [random.uniform(-3.5, 3.5), random.uniform(-2.5, 2.5)],
+        [random.uniform(-3.5, 3.5), random.uniform(-2.5, 2.5)]
+    ]
+    
+    # Zero out initial momentum and center of mass
+    avg_r_x = sum(pos[0] for pos in r) / 3
+    avg_r_y = sum(pos[1] for pos in r) / 3
+    avg_v_x = sum(vel[0] for vel in v) / 3
+    avg_v_y = sum(vel[1] for vel in v) / 3
+    for i in range(3):
+        r[i][0] -= avg_r_x
+        r[i][1] -= avg_r_y
+        v[i][0] -= avg_v_x
+        v[i][1] -= avg_v_y
+        
+    # Trail history
+    trails = [[] for _ in range(3)]
+    trail_len = 12
+    
+    # ANSI escape codes
+    RED = '\033[1;31m'
+    YELLOW = '\033[1;33m'
+    WHITE = '\033[1;37m'
+    DARK_GRAY = '\033[90m'
+    RESET = '\033[0m'
+    
+    # Body icons and colors
+    body_icons = ['☼', '☼', '☼']
+    body_colors = [RED, YELLOW, WHITE]
+    
+    # Physics constants
+    G = 12.0       # Stronger gravity for faster orbits
+    M = [6.0, 6.0, 6.0]
+    dt = 0.10      # Smaller time step for smoother integration
+    epsilon = 1.6  # Softening factor to prevent escape spikes
+    k = 0.08       # Restoring force to center of mass
+    
+    frames = 50  # Run for 50 frames (~4.0 seconds)
+    
+    try:
+        sys.stdout.write('\033[2J')
+        
+        for frame_idx in range(frames):
+            # 1. Physics update
+            a = [[0.0, 0.0] for _ in range(3)]
+            for i in range(3):
+                # Gravitational force from other bodies
+                for j in range(3):
+                    if i != j:
+                        dx = r[j][0] - r[i][0]
+                        dy = r[j][1] - r[i][1]
+                        dist_sq = dx*dx + dy*dy + epsilon*epsilon
+                        dist = math.sqrt(dist_sq)
+                        force = G * M[j] / (dist_sq * dist)
+                        a[i][0] += force * dx
+                        a[i][1] += force * dy
+                        
+                # Restoring force to center of screen
+                a[i][0] -= k * r[i][0]
+                a[i][1] -= k * r[i][1]
+                
+            # Update velocities and positions
+            for i in range(3):
+                v[i][0] += a[i][0] * dt
+                v[i][1] += a[i][1] * dt
+                r[i][0] += v[i][0] * dt
+                r[i][1] += v[i][1] * dt
+                
+            # 2. Render Grid
+            grid = [[' '] * width for _ in range(height)]
+            
+            # Map physics coords to grid coords (Center is at 17, 10)
+            center_x = width // 2
+            center_y = height // 2
+            scale_x = 2.4
+            scale_y = 1.4
+            
+            current_coords = []
+            for i in range(3):
+                gx = int(center_x + r[i][0] * scale_x)
+                gy = int(center_y + r[i][1] * scale_y)
+                # Keep within bounds
+                gx = max(0, min(width - 1, gx))
+                gy = max(0, min(height - 1, gy))
+                current_coords.append((gx, gy))
+                
+                # Append to trail
+                trails[i].append((gx, gy))
+                if len(trails[i]) > trail_len:
+                    trails[i].pop(0)
+                    
+            # Draw trails
+            for i in range(3):
+                for idx, (tx, ty) in enumerate(trails[i]):
+                    if idx < 4:
+                        char = '.'
+                        color = DARK_GRAY
+                    elif idx < 8:
+                        char = '·'
+                        color = DARK_GRAY
+                    else:
+                        char = '·'
+                        color = body_colors[i]
+                    grid[ty][tx] = color + char + RESET
+                    
+            # Draw bodies on top
+            for i in range(3):
+                gx, gy = current_coords[i]
+                grid[gy][gx] = body_colors[i] + body_icons[i] + RESET
+                
+            # 3. Combine side-by-side with fastfetch output
+            output_lines = []
+            for y in range(height):
+                grid_line = "".join(grid[y])
+                output_lines.append(f"  {grid_line}    {fastfetch_lines[y]}")
+                
+            # Print frame
+            sys.stdout.write('\033[H')
+            sys.stdout.write("\n".join(output_lines) + "\n")
+            sys.stdout.flush()
+            
+            time.sleep(0.08)
+            
+    except KeyboardInterrupt:
+        pass
+    finally:
+        sys.stdout.write('\033[?25h\033[0m\n')
+        sys.stdout.flush()
+
+if __name__ == '__main__':
+    main()

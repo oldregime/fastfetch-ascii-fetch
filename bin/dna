@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+import math
+import time
+import sys
+import subprocess
+
+def get_fastfetch_lines():
+    try:
+        # Run fastfetch with no logo and get stdout
+        output = subprocess.check_output(["fastfetch", "--logo", "none"], text=True)
+        # Split into lines and strip trailing newlines
+        return [line.rstrip() for line in output.splitlines()]
+    except Exception:
+        # Fallback if fastfetch fails
+        return [
+            "theoldregime@fedora",
+            "os      Fedora Linux 43",
+            "de      KWin (Wayland)",
+            "shell   zsh",
+            "kernel  Linux",
+            "uptime  0h 0m"
+        ]
+
+def make_dna_frame(phase, height, width=15):
+    center = width // 2
+    amplitude = width // 3 - 1
+    lines = []
+    
+    # ANSI escape codes
+    CYAN = '\033[1;36m'
+    MAGENTA = '\033[1;35m'
+    GRAY = '\033[90m'
+    RESET = '\033[0m'
+    
+    for y in range(height):
+        theta = y * 0.45 - phase
+        x1 = int(center + amplitude * math.sin(theta))
+        x2 = int(center - amplitude * math.sin(theta))
+        
+        line_chars = [' '] * width
+        
+        # Draw the base pair bonds
+        if y % 2 == 0:
+            start = min(x1, x2)
+            end = max(x1, x2)
+            for x in range(start + 1, end):
+                line_chars[x] = GRAY + '-' + RESET
+                
+        # Draw the strands
+        line_chars[x1] = CYAN + 'o' + RESET
+        line_chars[x2] = MAGENTA + 'o' + RESET
+        
+        lines.append("".join(line_chars))
+        
+    return lines
+
+def main():
+    # Hide cursor
+    sys.stdout.write('\033[?25l')
+    sys.stdout.flush()
+    
+    fastfetch_lines = get_fastfetch_lines()
+    
+    # We want the DNA height to match the fastfetch height
+    height = max(16, len(fastfetch_lines))
+    
+    # Pad fastfetch lines to match height
+    while len(fastfetch_lines) < height:
+        fastfetch_lines.append("")
+        
+    phase = 0.0
+    frames = 30  # Run for 30 frames (approx 2.4 seconds)
+    
+    try:
+        # Clear screen initially
+        sys.stdout.write('\033[2J')
+        
+        for frame_idx in range(frames):
+            dna_lines = make_dna_frame(phase, height)
+            
+            # Combine side-by-side
+            output_lines = []
+            for d_line, f_line in zip(dna_lines, fastfetch_lines):
+                output_lines.append(f"  {d_line}    {f_line}")
+                
+            # Move cursor to home and print combined output
+            sys.stdout.write('\033[H')
+            sys.stdout.write("\n".join(output_lines) + "\n")
+            sys.stdout.flush()
+            
+            phase += 0.2
+            time.sleep(0.08)
+            
+    except KeyboardInterrupt:
+        pass
+    finally:
+        # Restore cursor and reset color
+        sys.stdout.write('\033[?25h\033[0m\n')
+        sys.stdout.flush()
+
+if __name__ == '__main__':
+    main()
